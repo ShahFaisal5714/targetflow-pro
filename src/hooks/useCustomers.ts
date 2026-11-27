@@ -34,6 +34,11 @@ export interface CustomerInput {
   credit_limit?: number;
 }
 
+const isExpiredJwtError = (error: { message?: string; code?: string }) => {
+  const message = error.message?.toLowerCase() ?? '';
+  return error.code === 'PGRST301' || message.includes('jwt expired') || message.includes('token expired');
+};
+
 export function useCustomers() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,24 +49,41 @@ export function useCustomers() {
   const fetchCustomers = useCallback(async () => {
     try {
       setLoading(true);
-      const companyDbId = getActiveCompanyDbId();
+      const queryCustomers = () => {
+        const companyDbId = getActiveCompanyDbId();
+        let query = supabase.from('customers').select('*').order('name', { ascending: true });
+        query = companyDbId
+          ? query.eq('company_id', companyDbId)
+          : query.is('company_id', null);
+        return query;
+      };
 
-      let query = supabase.from('customers').select('*').order('name', { ascending: true });
+      let result = await queryCustomers();
+      if (result.error && isExpiredJwtError(result.error)) {
+        const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError) {
+          const refreshIsUnrecoverable = refreshError.status === 400 || refreshError.status === 401;
+          if (refreshIsUnrecoverable) {
+            await supabase.auth.signOut();
+            throw new Error('Your sign-in expired. Please sign in again to continue.');
+          }
+          throw new Error('Unable to renew your sign-in. Please check your connection and try again.');
+        }
+        if (!refreshed.session) {
+          await supabase.auth.signOut();
+          throw new Error('Your sign-in expired. Please sign in again to continue.');
+        }
 
-      if (companyDbId) {
-        query = query.eq('company_id', companyDbId);
-      } else {
-        query = query.is('company_id', null);
+        result = await queryCustomers();
       }
 
-      const { data, error } = await query;
-      if (error) throw error;
-      setCustomers((data || []) as Customer[]);
-    } catch (error: any) {
+      if (result.error) throw result.error;
+      setCustomers((result.data || []) as Customer[]);
+    } catch (error: unknown) {
       logError('Error fetching customers', error);
       toast({
         title: 'Error fetching customers',
-        description: error.message,
+        description: error instanceof Error ? error.message : 'Unable to load customers. Please try again.',
         variant: 'destructive',
       });
     } finally {

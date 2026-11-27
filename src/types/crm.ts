@@ -60,6 +60,7 @@ export interface Quotation {
   total: number;
   validUntil: string;
   companyId?: string;
+  customerId?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,6 +1,7 @@
 // This hook now uses the centralized CompaniesContext to prevent duplicate API calls
 // Re-exports types and constants for backwards compatibility
 
+import { useCallback } from 'react';
 import { useCompaniesContext } from '@/contexts/CompaniesContext';
 
 // Re-export types and constants for backwards compatibility
@@ -20,15 +21,13 @@ export function useCompanies() {
   const context = useCompaniesContext();
 
   // Function to get active company object (backwards compat)
-  const getActiveCompany = () => context.activeCompany;
+  const getActiveCompany = useCallback(() => context.activeCompany, [context.activeCompany]);
 
   // Function to get active company DB ID for queries (null for Target, UUID for others)
-  const getActiveCompanyDbId = (): string | null => {
-    if (context.activeDisplayId === 'target-specialties' || !context.activeCompanyId) {
-      return null;
-    }
+  const getActiveCompanyDbId = useCallback((): string | null => {
+    if (context.activeDisplayId === 'target-specialties' || !context.activeCompanyId) return null;
     return context.activeCompanyId;
-  };
+  }, [context.activeDisplayId, context.activeCompanyId]);
 
   return {
     companies: context.companies,
