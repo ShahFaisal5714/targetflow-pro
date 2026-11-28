@@ -192,6 +192,7 @@ export type Database = {
           items: Json
           notes: string | null
           project_id: string | null
+          sales_order_id: string | null
           status: string
           updated_at: string
           user_id: string
@@ -205,6 +206,7 @@ export type Database = {
           items?: Json
           notes?: string | null
           project_id?: string | null
+          sales_order_id?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -218,6 +220,7 @@ export type Database = {
           items?: Json
           notes?: string | null
           project_id?: string | null
+          sales_order_id?: string | null
           status?: string
           updated_at?: string
           user_id?: string
@@ -228,6 +231,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_orders_sales_order_id_fkey"
+            columns: ["sales_order_id"]
+            isOneToOne: false
+            referencedRelation: "sales_orders"
             referencedColumns: ["id"]
           },
         ]
@@ -276,6 +286,7 @@ export type Database = {
           client_name: string
           company_id: string | null
           created_at: string
+          delivery_order_id: string | null
           due_date: string | null
           id: string
           invoice_number: string
@@ -283,6 +294,7 @@ export type Database = {
           notes: string | null
           paid_amount: number
           project_id: string | null
+          sales_order_id: string | null
           status: string
           subtotal: number
           tax_amount: number
@@ -296,6 +308,7 @@ export type Database = {
           client_name: string
           company_id?: string | null
           created_at?: string
+          delivery_order_id?: string | null
           due_date?: string | null
           id?: string
           invoice_number: string
@@ -303,6 +316,7 @@ export type Database = {
           notes?: string | null
           paid_amount?: number
           project_id?: string | null
+          sales_order_id?: string | null
           status?: string
           subtotal?: number
           tax_amount?: number
@@ -316,6 +330,7 @@ export type Database = {
           client_name?: string
           company_id?: string | null
           created_at?: string
+          delivery_order_id?: string | null
           due_date?: string | null
           id?: string
           invoice_number?: string
@@ -323,6 +338,7 @@ export type Database = {
           notes?: string | null
           paid_amount?: number
           project_id?: string | null
+          sales_order_id?: string | null
           status?: string
           subtotal?: number
           tax_amount?: number
@@ -334,10 +350,24 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "invoices_delivery_order_id_fkey"
+            columns: ["delivery_order_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_orders"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "invoices_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_sales_order_id_fkey"
+            columns: ["sales_order_id"]
+            isOneToOne: false
+            referencedRelation: "sales_orders"
             referencedColumns: ["id"]
           },
         ]
@@ -660,6 +690,92 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_orders: {
+        Row: {
+          client_name: string
+          company_id: string | null
+          created_at: string
+          id: string
+          items: Json
+          proforma_invoice_id: string | null
+          project_id: string | null
+          quotation_id: string | null
+          sales_order_number: string
+          status: string
+          subtotal: number
+          tax_amount: number
+          tax_rate: number
+          total: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          client_name: string
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          items?: Json
+          proforma_invoice_id?: string | null
+          project_id?: string | null
+          quotation_id?: string | null
+          sales_order_number: string
+          status?: string
+          subtotal?: number
+          tax_amount?: number
+          tax_rate?: number
+          total?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_name?: string
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          items?: Json
+          proforma_invoice_id?: string | null
+          project_id?: string | null
+          quotation_id?: string | null
+          sales_order_number?: string
+          status?: string
+          subtotal?: number
+          tax_amount?: number
+          tax_rate?: number
+          total?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_orders_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_orders_proforma_invoice_id_fkey"
+            columns: ["proforma_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "proforma_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_orders_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_orders_quotation_id_fkey"
+            columns: ["quotation_id"]
+            isOneToOne: false
+            referencedRelation: "quotations"
             referencedColumns: ["id"]
           },
         ]
