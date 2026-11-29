@@ -11,12 +11,17 @@ export interface DeliveryItem {
   unit: string;
   orderedQuantity: number;
   deliveryQuantity: number;
+  description?: string;
+  unitPrice?: number;
+  quantity?: number;
+  deliveredQuantity?: number;
 }
 
 export interface DeliveryOrder {
   id: string;
   user_id: string;
   delivery_number: string;
+  sales_order_id: string | null;
   project_id: string | null;
   items: DeliveryItem[];
   delivery_date: string | null;
@@ -31,6 +36,7 @@ interface DbDeliveryOrder {
   id: string;
   user_id: string;
   delivery_number: string;
+  sales_order_id: string | null;
   project_id: string | null;
   items: unknown;
   delivery_date: string | null;
@@ -45,6 +51,7 @@ const mapDbToDeliveryOrder = (db: DbDeliveryOrder): DeliveryOrder => ({
   id: db.id,
   user_id: db.user_id,
   delivery_number: db.delivery_number,
+  sales_order_id: db.sales_order_id,
   project_id: db.project_id,
   items: (db.items as DeliveryItem[]) || [],
   delivery_date: db.delivery_date,
@@ -59,7 +66,7 @@ export function useDeliveryOrders() {
   const [deliveryOrders, setDeliveryOrders] = useState<DeliveryOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
-  const { getActiveCompanyDbId, activeCompanyId } = useCompanies();
+  const { getActiveCompanyDbId, activeCompanyId, getSlugForId } = useCompanies();
 
   const fetchDeliveryOrders = useCallback(async () => {
     if (!user) {
@@ -102,13 +109,23 @@ export function useDeliveryOrders() {
   }, [user, getActiveCompanyDbId]);
 
   const generateDeliveryNumber = async (): Promise<string> => {
+    const companyDbId = getActiveCompanyDbId();
     const year = new Date().getFullYear();
-    const { count } = await supabase
+    const startOfYear = new Date(Date.UTC(year, 0, 1)).toISOString();
+    let countQuery = supabase
       .from('delivery_orders')
-      .select('*', { count: 'exact', head: true });
-    
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', startOfYear);
+
+    countQuery = companyDbId
+      ? countQuery.eq('company_id', companyDbId)
+      : countQuery.is('company_id', null);
+
+    const { count, error } = await countQuery;
+    if (error) throw error;
     const nextNumber = (count || 0) + 1;
-    return `DO-${year}-${String(nextNumber).padStart(4, '0')}`;
+    const prefix = getCompanyPrefix(getSlugForId(companyDbId));
+    return `${prefix}-DO-${year}-${String(nextNumber).padStart(4, '0')}`;
   };
 
   const createDeliveryOrder = async (orderData: Partial<DeliveryOrder>) => {
@@ -120,6 +137,7 @@ export function useDeliveryOrders() {
       const insertData = {
         user_id: user.id,
         delivery_number: deliveryNumber,
+        sales_order_id: orderData.sales_order_id || null,
         project_id: orderData.project_id || null,
         items: JSON.parse(JSON.stringify(orderData.items || [])),
         delivery_date: orderData.delivery_date || null,
@@ -159,6 +177,7 @@ export function useDeliveryOrders() {
   const updateDeliveryOrder = async (id: string, updates: Partial<DeliveryOrder>) => {
     try {
       const updateData = {
+        sales_order_id: updates.sales_order_id,
         project_id: updates.project_id,
         items: updates.items ? JSON.parse(JSON.stringify(updates.items)) : undefined,
         delivery_date: updates.delivery_date,

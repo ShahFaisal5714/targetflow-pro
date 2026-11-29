@@ -19,6 +19,8 @@ export interface Invoice {
   user_id: string;
   invoice_number: string;
   project_id: string | null;
+  sales_order_id: string | null;
+  delivery_order_id: string | null;
   client_name: string;
   items: InvoiceItem[];
   subtotal: number;
@@ -40,6 +42,8 @@ interface DbInvoice {
   user_id: string;
   invoice_number: string;
   project_id: string | null;
+  sales_order_id: string | null;
+  delivery_order_id: string | null;
   client_name: string;
   items: unknown;
   subtotal: number;
@@ -61,6 +65,8 @@ const mapDbToInvoice = (db: DbInvoice): Invoice => ({
   user_id: db.user_id,
   invoice_number: db.invoice_number,
   project_id: db.project_id,
+  sales_order_id: db.sales_order_id,
+  delivery_order_id: db.delivery_order_id,
   client_name: db.client_name,
   items: (db.items as InvoiceItem[]) || [],
   subtotal: db.subtotal,
@@ -156,6 +162,8 @@ export function useInvoices() {
         user_id: user.id,
         invoice_number: invoiceNumber,
         project_id: invoiceData.project_id || null,
+        sales_order_id: invoiceData.sales_order_id || null,
+        delivery_order_id: invoiceData.delivery_order_id || null,
         client_name: invoiceData.client_name || '',
         items: JSON.parse(JSON.stringify(invoiceData.items || [])),
         subtotal: invoiceData.subtotal || 0,
@@ -202,6 +210,8 @@ export function useInvoices() {
     try {
       const updateData = {
         project_id: updates.project_id,
+        sales_order_id: updates.sales_order_id,
+        delivery_order_id: updates.delivery_order_id,
         client_name: updates.client_name,
         items: updates.items ? JSON.parse(JSON.stringify(updates.items)) : undefined,
         subtotal: updates.subtotal,
