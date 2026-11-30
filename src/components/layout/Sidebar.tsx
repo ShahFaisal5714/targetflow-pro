@@ -36,6 +36,7 @@ const navigation = [
   { name: 'Projects', href: '/projects', icon: FolderKanban },
   { name: 'Sales Orders', href: '/sales-orders', icon: ShoppingCart },
   { name: 'Invoices', href: '/invoices', icon: Receipt },
+  { name: 'Statements', href: '/statements', icon: FileText },
   { name: 'Proforma Invoices', href: '/proforma-invoices', icon: FileText },
   { name: 'Delivery Orders', href: '/delivery-orders', icon: Truck },
   { name: 'Customers', href: '/customers', icon: Contact },

@@ -8,7 +8,9 @@ import { useCompanies } from '@/hooks/useCompanies';
 
 export interface ProformaInvoiceItem {
   productId: string;
+  productName?: string;
   description: string;
+  unit?: string;
   quantity: number;
   unitPrice: number;
   total: number;

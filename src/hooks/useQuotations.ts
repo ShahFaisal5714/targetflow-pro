@@ -8,6 +8,7 @@ import { useCompanies } from '@/hooks/useCompanies';
 export interface QuotationItem {
   productId: string;
   productName: string;
+  description?: string;
   category: string;
   unit: string;
   quantity: number;

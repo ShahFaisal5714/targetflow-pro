@@ -3,18 +3,15 @@ import { useParams, useNavigate } from 'react-router-dom';
 import MainLayout from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Download, FileText, Printer, Loader2, Receipt, MessageCircle } from 'lucide-react';
+import { Download, FileText, Printer, Loader2, ShoppingCart, MessageCircle } from 'lucide-react';
 import Breadcrumb from '@/components/shared/Breadcrumb';
 import { useProformaInvoices } from '@/hooks/useProformaInvoices';
 import { useProjects } from '@/hooks/useProjects';
-import { useInvoices } from '@/hooks/useInvoices';
+import { useSalesOrders } from '@/hooks/useSalesOrders';
 import { useCompanies, Company } from '@/hooks/useCompanies';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import SecondaryOfficeBlock from '@/components/shared/SecondaryOfficeBlock';
@@ -36,19 +33,22 @@ import {
 export default function ProformaInvoiceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [convertDialogOpen, setConvertDialogOpen] = useState(false);
-  const [converting, setConverting] = useState(false);
+  const [salesOrderDialogOpen, setSalesOrderDialogOpen] = useState(false);
+  const [creatingSalesOrder, setCreatingSalesOrder] = useState(false);
   const [sharingWhatsApp, setSharingWhatsApp] = useState(false);
   
   const { proformaInvoices, loading: proformaLoading } = useProformaInvoices();
   const { projects, loading: projectsLoading } = useProjects();
-  const { createInvoice } = useInvoices();
+  const { salesOrders, loading: salesOrdersLoading, createSalesOrder } = useSalesOrders();
   const { activeCompanyId, getCompanyById, loading: companiesLoading } = useCompanies();
   
   const { uploadPdfForSharing } = useDocumentPdfUpload();
 
   const proforma = proformaInvoices.find(pi => pi.id === id);
   const project = proforma ? projects.find(p => p.id === proforma.project_id) : null;
+  const existingSalesOrder = proforma
+    ? salesOrders.find((order) => order.proforma_invoice_id === proforma.id)
+    : undefined;
 
 
   const getProformaCompany = (): { company: Company; logo: string } => {
@@ -56,7 +56,7 @@ export default function ProformaInvoiceDetail() {
     return { company, logo: getLogoForCompanyName(company.name) };
   };
 
-  if (proformaLoading || projectsLoading || companiesLoading) {
+  if (proformaLoading || projectsLoading || salesOrdersLoading || companiesLoading) {
     return (
       <MainLayout>
         <div className="flex items-center justify-center min-h-screen">
@@ -279,42 +279,46 @@ export default function ProformaInvoiceDetail() {
     }
   };
 
-  const handleConvertToInvoice = async () => {
+  const handleCreateSalesOrder = async () => {
     if (!proforma) return;
     
-    setConverting(true);
+    setCreatingSalesOrder(true);
     try {
-      const invoiceData = {
+      const items = proforma.items.map((item) => ({
+        productId: item.productId || '',
+        productName: item.productName || item.description || 'Item',
+        description: item.description || item.productName || 'Item',
+        unit: item.unit || 'pcs',
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        total: item.total,
+      }));
+
+      const createdOrder = await createSalesOrder({
+        proforma_invoice_id: proforma.id,
+        quotation_id: proforma.quotation_id,
         project_id: proforma.project_id,
         client_name: proforma.client_name,
-        items: proforma.items,
+        items,
         subtotal: proforma.subtotal,
         tax_rate: proforma.tax_rate,
         tax_amount: proforma.tax_amount,
         total: proforma.total,
-        status: 'draft',
-        notes: `Converted from Proforma Invoice: ${proforma.proforma_number}`,
-        company_id: proforma.company_id,
-      };
-      
-      const newInvoice = await createInvoice(invoiceData);
-      
-      if (newInvoice) {
-        toast({
-          title: 'Success',
-          description: `Tax Invoice ${newInvoice.invoice_number} created successfully`,
-        });
-        navigate(`/invoices/${newInvoice.id}`);
+        status: 'confirmed',
+      });
+
+      if (createdOrder) {
+        setSalesOrderDialogOpen(false);
+        navigate('/sales-orders');
       }
     } catch (error) {
       toast({
         title: 'Error',
-        description: 'Failed to convert to tax invoice',
+        description: 'Failed to create Sales Order',
         variant: 'destructive',
       });
     } finally {
-      setConverting(false);
-      setConvertDialogOpen(false);
+      setCreatingSalesOrder(false);
     }
   };
 
@@ -339,14 +343,15 @@ export default function ProformaInvoiceDetail() {
               <p className="text-muted-foreground mt-1">{proforma.client_name}</p>
             </div>
             <div className="flex gap-2 flex-wrap">
-              <Button 
-                variant="default" 
-                onClick={() => setConvertDialogOpen(true)}
-                className="bg-success hover:bg-success/90"
-              >
-                <Receipt className="h-4 w-4 mr-2" />
-                Convert to Tax Invoice
-              </Button>
+              {existingSalesOrder ? (
+                <Button variant="default" onClick={() => navigate('/sales-orders')}>
+                  <ShoppingCart className="h-4 w-4 mr-2" /> View Sales Order
+                </Button>
+              ) : (
+                <Button variant="default" onClick={() => setSalesOrderDialogOpen(true)} disabled={creatingSalesOrder}>
+                  <ShoppingCart className="h-4 w-4 mr-2" /> Create Sales Order
+                </Button>
+              )}
               <Button 
                 variant="outline" 
                 onClick={handleWhatsAppShare}
@@ -491,31 +496,30 @@ export default function ProformaInvoiceDetail() {
         </Card>
       </div>
 
-      {/* Convert to Invoice Confirmation Dialog */}
-      <AlertDialog open={convertDialogOpen} onOpenChange={setConvertDialogOpen}>
+      {/* Sales Order Confirmation Dialog */}
+      <AlertDialog open={salesOrderDialogOpen} onOpenChange={setSalesOrderDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Convert to Tax Invoice</AlertDialogTitle>
+            <AlertDialogTitle>Create Sales Order</AlertDialogTitle>
             <AlertDialogDescription>
-              This will create a new Tax Invoice from proforma "{proforma.proforma_number}" with all the same items and amounts. The proforma invoice will remain unchanged.
+              This will create a Sales Order from proforma "{proforma.proforma_number}" with the saved items, quantities, prices, and VAT.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={converting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={creatingSalesOrder}>Cancel</AlertDialogCancel>
             <AlertDialogAction 
-              onClick={handleConvertToInvoice} 
-              disabled={converting}
-              className="bg-success hover:bg-success/90"
+              onClick={handleCreateSalesOrder} 
+              disabled={creatingSalesOrder}
             >
-              {converting ? (
+              {creatingSalesOrder ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Converting...
+                  Creating...
                 </>
               ) : (
                 <>
-                  <Receipt className="h-4 w-4 mr-2" />
-                  Convert
+                  <ShoppingCart className="h-4 w-4 mr-2" />
+                  Create Sales Order
                 </>
               )}
             </AlertDialogAction>

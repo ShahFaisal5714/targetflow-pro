@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
 import { logError } from '@/lib/logger';
 import { useCompanies } from '@/hooks/useCompanies';
+import { getCompanyPrefix } from '@/lib/companyPrefix';
 
 export interface DeliveryItem {
   productId: string;

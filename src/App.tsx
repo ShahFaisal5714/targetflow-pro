@@ -23,6 +23,7 @@ import Payments from "./pages/Payments";
 import Users from "./pages/Users";
 import Settings from "./pages/Settings";
 import BackupHistory from "./pages/BackupHistory";
+import Statements from "./pages/Statements";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -44,6 +45,7 @@ const App = () => (
               <Route path="/sales-orders" element={<ProtectedRoute><SalesOrders /></ProtectedRoute>} />
               <Route path="/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
               <Route path="/invoices/:id" element={<ProtectedRoute><InvoiceDetail /></ProtectedRoute>} />
+              <Route path="/statements" element={<ProtectedRoute><Statements /></ProtectedRoute>} />
               <Route path="/proforma-invoices" element={<ProtectedRoute><ProformaInvoices /></ProtectedRoute>} />
               <Route path="/proforma-invoices/:id" element={<ProtectedRoute><ProformaInvoiceDetail /></ProtectedRoute>} />
               <Route path="/delivery-orders" element={<ProtectedRoute><DeliveryOrders /></ProtectedRoute>} />
