@@ -10,7 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, ShoppingCart, Truck, Receipt, Loader2, Calendar, Package } from 'lucide-react';
+import { Search, ShoppingCart, Truck, Receipt, Loader2, Package } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useSalesOrders, SalesOrder, SalesOrderItem } from '@/hooks/useSalesOrders';
@@ -196,41 +196,46 @@ export default function SalesOrders() {
 
   const handleCreateInvoice = async () => {
     if (!invoiceOrder || !selectedDelivery) return;
-    const invoiceItems = selectedDelivery.items.map((item) => {
-      const sourceItem = invoiceOrder.items.find((candidate) => lineKey(candidate) === lineKey(item));
-      const quantity = quantityOnDelivery(item);
-      const unitPrice = Number(item.unitPrice ?? sourceItem?.unitPrice ?? 0);
-      return {
-        productId: item.productId || sourceItem?.productId || '',
-        description: item.description || sourceItem?.description || item.productName,
-        quantity,
-        unitPrice,
-        total: quantity * unitPrice,
-      };
-    }).filter((item) => item.quantity > 0);
+    setSavingInvoice(true);
+    try {
+      const invoiceItems = selectedDelivery.items.map((item) => {
+        const sourceItem = invoiceOrder.items.find((candidate) => lineKey(candidate) === lineKey(item));
+        const quantity = quantityOnDelivery(item);
+        const unitPrice = Number(item.unitPrice ?? sourceItem?.unitPrice ?? 0);
+        return {
+          productId: item.productId || sourceItem?.productId || '',
+          description: item.description || sourceItem?.description || item.productName,
+          quantity,
+          unitPrice,
+          total: quantity * unitPrice,
+        };
+      }).filter((item) => item.quantity > 0);
 
-    if (invoiceItems.length === 0) return;
-    const subtotal = Number(invoiceItems.reduce((sum, item) => sum + item.total, 0).toFixed(2));
-    const taxRate = Number(invoiceOrder.tax_rate || 5);
-    const taxAmount = Number((subtotal * taxRate / 100).toFixed(2));
-    const newInvoice = await createInvoice({
-      sales_order_id: invoiceOrder.id,
-      delivery_order_id: selectedDelivery.id,
-      project_id: invoiceOrder.project_id,
-      client_name: invoiceOrder.client_name,
-      items: invoiceItems,
-      subtotal,
-      tax_rate: taxRate,
-      tax_amount: taxAmount,
-      total: subtotal + taxAmount,
-      paid_amount: 0,
-      status: 'draft',
-      notes: `Created from Delivery Order ${selectedDelivery.delivery_number}`,
-    });
+      if (invoiceItems.length === 0) return;
+      const subtotal = Number(invoiceItems.reduce((sum, item) => sum + item.total, 0).toFixed(2));
+      const taxRate = Number(invoiceOrder.tax_rate || 5);
+      const taxAmount = Number((subtotal * taxRate / 100).toFixed(2));
+      const newInvoice = await createInvoice({
+        sales_order_id: invoiceOrder.id,
+        delivery_order_id: selectedDelivery.id,
+        project_id: invoiceOrder.project_id,
+        client_name: invoiceOrder.client_name,
+        items: invoiceItems,
+        subtotal,
+        tax_rate: taxRate,
+        tax_amount: taxAmount,
+        total: subtotal + taxAmount,
+        paid_amount: 0,
+        status: 'draft',
+        notes: `Created from Delivery Order ${selectedDelivery.delivery_number}`,
+      });
 
-    if (newInvoice) {
-      await refetchInvoices();
-      setInvoiceOrder(null);
+      if (newInvoice) {
+        await refetchInvoices();
+        setInvoiceOrder(null);
+      }
+    } finally {
+      setSavingInvoice(false);
     }
   };
 

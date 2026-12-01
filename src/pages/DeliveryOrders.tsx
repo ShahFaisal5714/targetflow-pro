@@ -15,12 +15,14 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjects } from '@/hooks/useProjects';
 import { useCompanies, Company } from '@/hooks/useCompanies';
+import { useSalesOrders } from '@/hooks/useSalesOrders';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getLogoForCompanyName } from '@/lib/companyLogos';
 import { drawPdfHeader, drawDocumentFooter, drawSignatureBlock } from '@/lib/pdfTemplate';
+import { getCompanyPrefix } from '@/lib/companyPrefix';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +45,7 @@ interface DeliveryOrderItem {
 interface DeliveryOrder {
   id: string;
   delivery_number: string;
+  sales_order_id: string | null;
   project_id: string | null;
   project_name?: string;
   status: 'pending' | 'dispatched' | 'delivered';
@@ -63,7 +66,8 @@ const statusTabs: { key: string; label: string }[] = [
 export default function DeliveryOrders() {
   const { user, role } = useAuth();
   const { projects } = useProjects();
-  const { activeCompanyId, getCompanyById, getActiveCompanyDbId } = useCompanies();
+  const { activeCompanyId, getCompanyById, getActiveCompanyDbId, getSlugForId } = useCompanies();
+  const { salesOrders } = useSalesOrders();
   const { toast } = useToast();
   const canEdit = role !== 'viewer';
 
@@ -86,10 +90,17 @@ export default function DeliveryOrders() {
     if (!user) return;
     
     try {
-      const { data, error } = await supabase
+      const companyDbId = getActiveCompanyDbId();
+      let query = supabase
         .from('delivery_orders')
         .select('*')
         .order('created_at', { ascending: false });
+
+      query = companyDbId
+        ? query.eq('company_id', companyDbId)
+        : query.is('company_id', null);
+
+      const { data, error } = await query;
 
       if (error) throw error;
 
@@ -100,6 +111,7 @@ export default function DeliveryOrders() {
         return {
           id: order.id,
           delivery_number: order.delivery_number,
+          sales_order_id: order.sales_order_id,
           project_id: order.project_id,
           project_name: project?.name || 'Unknown Project',
           status,
@@ -121,14 +133,23 @@ export default function DeliveryOrders() {
 
   useEffect(() => {
     fetchDeliveryOrders();
-  }, [user, projects]);
+  }, [user, projects, activeCompanyId]);
 
-  const generateDeliveryNumber = () => {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-    return `DO-${year}${month}-${random}`;
+  const generateDeliveryNumber = async () => {
+    const companyDbId = getActiveCompanyDbId();
+    const year = new Date().getFullYear();
+    const startOfYear = new Date(Date.UTC(year, 0, 1)).toISOString();
+    let countQuery = supabase
+      .from('delivery_orders')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', startOfYear);
+    countQuery = companyDbId
+      ? countQuery.eq('company_id', companyDbId)
+      : countQuery.is('company_id', null);
+    const { count, error } = await countQuery;
+    if (error) throw error;
+    const prefix = getCompanyPrefix(getSlugForId(companyDbId));
+    return `${prefix}-DO-${year}-${String((count || 0) + 1).padStart(4, '0')}`;
   };
 
   const handleAddItem = () => {
@@ -184,7 +205,7 @@ export default function DeliveryOrders() {
           .from('delivery_orders')
           .insert({
             user_id: user.id,
-            delivery_number: generateDeliveryNumber(),
+            delivery_number: await generateDeliveryNumber(),
             project_id: formData.projectId || null,
             delivery_date: formData.deliveryDate || null,
             notes: formData.notes || null,
@@ -446,6 +467,14 @@ export default function DeliveryOrders() {
           </p>
         </div>
       ),
+    },
+    {
+      key: 'sales_order_id',
+      header: 'Sales Order',
+      render: (order: DeliveryOrder) => {
+        const salesOrder = salesOrders.find((item) => item.id === order.sales_order_id);
+        return <span className="font-mono text-sm text-muted-foreground">{salesOrder?.sales_order_number || '—'}</span>;
+      },
     },
     {
       key: 'status',

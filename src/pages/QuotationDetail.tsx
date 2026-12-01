@@ -3,19 +3,16 @@ import { useState, useEffect } from 'react';
 import MainLayout from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Download, FileText, Printer, Loader2, Truck, Pencil, Trash2, Receipt, MessageCircle, Eye } from 'lucide-react';
+import { Download, FileText, Printer, Loader2, Pencil, Trash2, Receipt, MessageCircle, Eye } from 'lucide-react';
 import Breadcrumb from '@/components/shared/Breadcrumb';
 import { useQuotations } from '@/hooks/useQuotations';
 import { useProjects } from '@/hooks/useProjects';
-import { useDeliveryOrders } from '@/hooks/useDeliveryOrders';
 import { useProformaInvoices } from '@/hooks/useProformaInvoices';
 import { getCompanyPrefix } from '@/lib/companyPrefix';
 import { useCompanies, Company } from '@/hooks/useCompanies';
 import { useAuth } from '@/contexts/AuthContext';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import QuotationFormDialog from '@/components/quotations/QuotationFormDialog';
@@ -44,17 +41,14 @@ export default function QuotationDetail() {
   const navigate = useNavigate();
   const { quotations, loading: quotationsLoading, updateQuotation, deleteQuotation } = useQuotations();
   const { projects, loading: projectsLoading } = useProjects();
-  const { createDeliveryOrder } = useDeliveryOrders();
   const { createProformaInvoice } = useProformaInvoices();
   const { activeCompanyId, getCompanyById, getSlugForId, loading: companiesLoading } = useCompanies();
   const { role } = useAuth();
   
   const { uploadPdfForSharing } = useDocumentPdfUpload();
   
-  const [deliveryDialogOpen, setDeliveryDialogOpen] = useState(false);
   const [proformaDialogOpen, setProformaDialogOpen] = useState(false);
   const [isCreatingProforma, setIsCreatingProforma] = useState(false);
-  const [deliveryItems, setDeliveryItems] = useState<{ productId: string; productName: string; unit: string; orderedQuantity: number; deliveryQuantity: number }[]>([]);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -105,36 +99,6 @@ export default function QuotationDetail() {
   const afterDiscount = quotation.subtotal - discountAmount;
   const taxAmount = (afterDiscount * quotation.tax.rate) / 100;
 
-  const handleOpenDeliveryDialog = () => {
-    // Pre-populate items from quotation
-    setDeliveryItems(quotation.items.map(item => ({
-      productId: item.productId,
-      productName: item.productName,
-      unit: item.unit,
-      orderedQuantity: item.quantity,
-      deliveryQuantity: item.quantity, // Default to full quantity
-    })));
-    setDeliveryDialogOpen(true);
-  };
-
-  const handleCreateDeliveryOrder = async () => {
-    const result = await createDeliveryOrder({
-      project_id: quotation.project_id || null,
-      items: deliveryItems,
-      status: 'pending',
-      notes: `Generated from quotation ${quotation.id}`,
-    });
-
-    if (result) {
-      setDeliveryDialogOpen(false);
-      toast({
-        title: 'Delivery Order Created',
-        description: `Delivery order ${result.delivery_number} has been created`,
-      });
-      navigate('/delivery-orders');
-    }
-  };
-
   const handleDeleteQuotation = async () => {
     setIsDeleting(true);
     const success = await deleteQuotation(quotation!.id);
@@ -161,7 +125,9 @@ export default function QuotationDetail() {
     // Convert quotation items to proforma invoice items
     const proformaItems = quotation.items.map(item => ({
       productId: item.productId,
-      description: item.productName,
+      productName: item.productName,
+      description: item.description || item.productName,
+      unit: item.unit,
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       total: item.total,
@@ -614,16 +580,10 @@ export default function QuotationDetail() {
                 </>
               )}
               {(quotation.status === 'approved' || quotation.status === 'submitted') && (
-                <>
-                  <Button variant="outline" onClick={handleOpenDeliveryDialog}>
-                    <Truck className="h-4 w-4 mr-2" />
-                    Generate Delivery Order
-                  </Button>
-                  <Button variant="outline" onClick={() => setProformaDialogOpen(true)}>
-                    <Receipt className="h-4 w-4 mr-2" />
-                    Create Proforma Invoice
-                  </Button>
-                </>
+                <Button variant="outline" onClick={() => setProformaDialogOpen(true)}>
+                  <Receipt className="h-4 w-4 mr-2" />
+                  Create Proforma Invoice
+                </Button>
               )}
               <Button 
                 variant="outline" 
@@ -847,71 +807,6 @@ export default function QuotationDetail() {
           </div>
         </Card>
       </div>
-
-      {/* Delivery Order Dialog */}
-      <Dialog open={deliveryDialogOpen} onOpenChange={setDeliveryDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Generate Delivery Order from Quotation</DialogTitle>
-          </DialogHeader>
-          
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Adjust delivery quantities below. You can deliver partial quantities if the client requested partial material.
-            </p>
-            
-            <div className="space-y-3">
-              {deliveryItems.map((item, index) => (
-                <Card key={item.productId}>
-                  <div className="p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-medium">{item.productName}</span>
-                      <span className="text-sm text-muted-foreground">{item.unit}</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-xs">Ordered Quantity</Label>
-                        <Input value={item.orderedQuantity} readOnly className="bg-muted" />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Delivering Quantity</Label>
-                        <Input 
-                          type="number"
-                          value={item.deliveryQuantity}
-                          onChange={(e) => {
-                            const newItems = [...deliveryItems];
-                            newItems[index].deliveryQuantity = Math.min(
-                              parseFloat(e.target.value) || 0,
-                              item.orderedQuantity
-                            );
-                            setDeliveryItems(newItems);
-                          }}
-                          max={item.orderedQuantity}
-                        />
-                      </div>
-                    </div>
-                    {item.deliveryQuantity < item.orderedQuantity && (
-                      <p className="text-xs text-warning mt-2">
-                        Partial delivery: {item.deliveryQuantity} of {item.orderedQuantity} {item.unit}
-                      </p>
-                    )}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeliveryDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleCreateDeliveryOrder}>
-              <Truck className="h-4 w-4 mr-2" />
-              Create Delivery Order
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Edit Dialog - pass converted quotation type */}
       <QuotationFormDialog
