@@ -23,6 +23,7 @@ import autoTable from 'jspdf-autotable';
 import { getLogoForCompanyName } from '@/lib/companyLogos';
 import { drawPdfHeader, drawDocumentFooter, drawSignatureBlock } from '@/lib/pdfTemplate';
 import { getCompanyPrefix } from '@/lib/companyPrefix';
+import { logError } from '@/lib/logger';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -125,7 +126,7 @@ export default function DeliveryOrders() {
 
       setDeliveryOrders(ordersWithProjects);
     } catch (error) {
-      console.error('Error fetching delivery orders:', error);
+      logError('DeliveryOrders.fetchDeliveryOrders', error);
     } finally {
       setLoading(false);
     }

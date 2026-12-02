@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import MainLayout from '@/components/layout/MainLayout';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,8 @@ import { useSalesOrders } from '@/hooks/useSalesOrders';
 import { useCompanies, Company } from '@/hooks/useCompanies';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { toast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { logError } from '@/lib/logger';
+import { useAuth } from '@/contexts/AuthContext';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import SecondaryOfficeBlock from '@/components/shared/SecondaryOfficeBlock';
@@ -33,6 +34,8 @@ import {
 export default function ProformaInvoiceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { role } = useAuth();
+  const canManage = role === 'admin' || role === 'sales_manager';
   const [salesOrderDialogOpen, setSalesOrderDialogOpen] = useState(false);
   const [creatingSalesOrder, setCreatingSalesOrder] = useState(false);
   const [sharingWhatsApp, setSharingWhatsApp] = useState(false);
@@ -268,7 +271,7 @@ export default function ProformaInvoiceDetail() {
       
       window.open(whatsappUrl, '_blank');
     } catch (error) {
-      console.error('Error sharing via WhatsApp:', error);
+      logError('ProformaInvoiceDetail.handleWhatsAppShare', error);
       toast({
         title: 'Error',
         description: 'Failed to prepare document for sharing',
@@ -347,11 +350,11 @@ export default function ProformaInvoiceDetail() {
                 <Button variant="default" onClick={() => navigate('/sales-orders')}>
                   <ShoppingCart className="h-4 w-4 mr-2" /> View Sales Order
                 </Button>
-              ) : (
+              ) : canManage ? (
                 <Button variant="default" onClick={() => setSalesOrderDialogOpen(true)} disabled={creatingSalesOrder}>
                   <ShoppingCart className="h-4 w-4 mr-2" /> Create Sales Order
                 </Button>
-              )}
+              ) : null}
               <Button 
                 variant="outline" 
                 onClick={handleWhatsAppShare}

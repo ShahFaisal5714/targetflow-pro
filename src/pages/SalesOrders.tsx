@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import MainLayout from '@/components/layout/MainLayout';
 import Header from '@/components/layout/Header';
 import DataTable from '@/components/shared/DataTable';
@@ -104,7 +104,7 @@ export default function SalesOrders() {
       delivery.status === 'delivered' && !invoices.some((invoice) => invoice.delivery_order_id === delivery.id),
     );
 
-  const displayedOrders = useMemo(() => salesOrders.filter((order) => {
+  const displayedOrders = salesOrders.filter((order) => {
     const matchesStatus = activeTab === 'all' || getDisplayStatus(order) === activeTab;
     const search = searchQuery.trim().toLowerCase();
     const projectName = projects.find((project) => project.id === order.project_id)?.name || '';
@@ -112,7 +112,7 @@ export default function SalesOrders() {
     const matchesSearch = !search || [order.sales_order_number, order.client_name, projectName, proformaNumber]
       .some((value) => value.toLowerCase().includes(search));
     return matchesStatus && matchesSearch;
-  }), [salesOrders, activeTab, searchQuery, projects, proformaInvoices, deliveryOrders, invoices]);
+  });
 
   const totalOrderValue = salesOrders.reduce((sum, order) => sum + order.total, 0);
   const totalDeliveredValue = salesOrders.reduce((sum, order) => {
@@ -168,20 +168,23 @@ export default function SalesOrders() {
     }
 
     setSavingDelivery(true);
-    const created = await createDeliveryOrder({
-      sales_order_id: deliveryOrder.id,
-      project_id: deliveryOrder.project_id,
-      items: itemsToDeliver,
-      delivery_date: deliveryDate || null,
-      status: 'pending',
-      notes: deliveryNotes.trim() || `Generated from Sales Order ${deliveryOrder.sales_order_number}`,
-    });
-    if (created) {
-      await updateSalesOrder(deliveryOrder.id, { status: 'processing' });
-      await refetchDeliveries();
-      setDeliveryOrder(null);
+    try {
+      const created = await createDeliveryOrder({
+        sales_order_id: deliveryOrder.id,
+        project_id: deliveryOrder.project_id,
+        items: itemsToDeliver,
+        delivery_date: deliveryDate || null,
+        status: 'pending',
+        notes: deliveryNotes.trim() || `Generated from Sales Order ${deliveryOrder.sales_order_number}`,
+      });
+      if (created) {
+        await updateSalesOrder(deliveryOrder.id, { status: 'processing' });
+        await refetchDeliveries();
+        setDeliveryOrder(null);
+      }
+    } finally {
+      setSavingDelivery(false);
     }
-    setSavingDelivery(false);
   };
 
   const openInvoiceDialog = (order: SalesOrder) => {

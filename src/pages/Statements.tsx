@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import StatusBadge from '@/components/shared/StatusBadge';
-import { Download, Loader2, Printer, ReceiptText } from 'lucide-react';
+import { Download, Loader2, Printer, Receipt } from 'lucide-react';
 import { useInvoices, Invoice } from '@/hooks/useInvoices';
 import { useCustomers } from '@/hooks/useCustomers';
 import { useCompanies } from '@/hooks/useCompanies';
@@ -204,7 +204,7 @@ export default function Statements() {
                     ))}
                     {statementInvoices.length === 0 && (
                       <tr><td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
-                        <ReceiptText className="mx-auto mb-2 h-5 w-5" />
+                        <Receipt className="mx-auto mb-2 h-5 w-5" />
                         {selectedCustomer ? 'No invoices found for this customer and date range.' : 'Select a customer to view their statement.'}
                       </td></tr>
                     )}

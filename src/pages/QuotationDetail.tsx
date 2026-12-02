@@ -14,7 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import StatusBadge from '@/components/shared/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { toast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { logError } from '@/lib/logger';
 import QuotationFormDialog from '@/components/quotations/QuotationFormDialog';
 
 import { useDocumentPdfUpload } from '@/hooks/useDocumentPdfUpload';
@@ -528,7 +528,7 @@ export default function QuotationDetail() {
       
       window.open(whatsappUrl, '_blank');
     } catch (error) {
-      console.error('Error sharing via WhatsApp:', error);
+      logError('QuotationDetail.handleWhatsAppShare', error);
       toast({
         title: 'Error',
         description: 'Failed to prepare document for sharing',
@@ -579,7 +579,7 @@ export default function QuotationDetail() {
                   </Button>
                 </>
               )}
-              {(quotation.status === 'approved' || quotation.status === 'submitted') && (
+              {canEdit && (quotation.status === 'approved' || quotation.status === 'submitted') && (
                 <Button variant="outline" onClick={() => setProformaDialogOpen(true)}>
                   <Receipt className="h-4 w-4 mr-2" />
                   Create Proforma Invoice

@@ -8,6 +8,13 @@
       "when": 1795833986585,
       "tag": "0000_add_sales_order_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796196008619,
+      "tag": "0001_limit_sales_order_writes_by_role",
+      "breakpoints": true
     }
   ]
 }
