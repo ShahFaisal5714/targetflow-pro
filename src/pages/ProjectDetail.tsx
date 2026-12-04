@@ -5,9 +5,10 @@ import Header from '@/components/layout/Header';
 import StatusBadge from '@/components/shared/StatusBadge';
 import ProjectFormDialog from '@/components/projects/ProjectFormDialog';
 import QuotationFormDialog from '@/components/quotations/QuotationFormDialog';
-import { mockSalesOrders } from '@/data/mockData';
 import { useProjects } from '@/hooks/useProjects';
 import { useQuotations } from '@/hooks/useQuotations';
+import { useSalesOrders } from '@/hooks/useSalesOrders';
+import { useDeliveryOrders } from '@/hooks/useDeliveryOrders';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -48,9 +49,11 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const { projects, loading, updateProject } = useProjects();
   const { quotations, createQuotation, refetch: refetchQuotations } = useQuotations();
+  const { salesOrders } = useSalesOrders();
+  const { deliveryOrders } = useDeliveryOrders();
   const project = projects.find((p) => p.id === id);
   const projectQuotations = quotations.filter((q) => q.project_id === id);
-  const projectOrders = mockSalesOrders.filter((so) => so.projectId === id);
+  const projectOrders = salesOrders.filter((order) => order.project_id === id);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isQuotationDialogOpen, setIsQuotationDialogOpen] = useState(false);
 
@@ -366,7 +369,7 @@ export default function ProjectDetail() {
             {projectOrders.length > 0 ? (
               <div className="space-y-3">
                 {projectOrders.map((order) => (
-                  <Card key={order.id} className="hover:border-primary/30 transition-colors cursor-pointer">
+                  <Card key={order.id} className="hover:border-primary/30 transition-colors">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
@@ -374,9 +377,9 @@ export default function ProjectDetail() {
                             <ShoppingCart className="h-5 w-5 text-accent" />
                           </div>
                           <div>
-                            <p className="font-medium text-foreground">{order.id}</p>
+                            <p className="font-medium text-foreground">{order.sales_order_number}</p>
                             <p className="text-sm text-muted-foreground">
-                              {order.items.length} items • {order.deliverySchedule.length} deliveries
+                              {order.items.length} items • {deliveryOrders.filter((delivery) => delivery.sales_order_id === order.id).length} deliveries
                             </p>
                           </div>
                         </div>
@@ -386,10 +389,10 @@ export default function ProjectDetail() {
                               AED {order.total.toLocaleString()}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Created {new Date(order.createdAt).toLocaleDateString()}
+                              Created {new Date(order.created_at).toLocaleDateString()}
                             </p>
                           </div>
-                          <StatusBadge status={order.status} />
+                          <StatusBadge status={order.status as any} />
                         </div>
                       </div>
                     </CardContent>
